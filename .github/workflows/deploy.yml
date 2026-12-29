@@ -33,12 +33,20 @@ jobs:
       # Garde-fou : on refuse de déployer si le dossier distant n'est pas
       # le dossier du site (il doit contenir dossier/ et index.html, et ne
       # doit surtout pas être la racine du compte, qui contient sites/).
+      - name: Normaliser le dossier distant (slash final obligatoire)
+        id: dir
+        env:
+          RAW_DIR: ${{ secrets.INFOMANIAK_FTP_DIR }}
+        run: |
+          d="${RAW_DIR:-./}"; d="${d%/}/"
+          echo "dir=$d" >> "$GITHUB_OUTPUT"; echo "Dossier distant : $d"
+
       - name: Vérifier le dossier distant avant envoi
         env:
           FTP_HOST: ${{ secrets.INFOMANIAK_FTP_HOST }}
           FTP_USER: ${{ secrets.INFOMANIAK_FTP_USER }}
           FTP_PASS: ${{ secrets.INFOMANIAK_FTP_PASSWORD }}
-          FTP_DIR: ${{ secrets.INFOMANIAK_FTP_DIR || './' }}
+          FTP_DIR: ${{ steps.dir.outputs.dir }}
         run: |
           set -u
           LIST=$(curl -sS --ssl-reqd --user "$FTP_USER:$FTP_PASS" -l "ftp://$FTP_HOST/$FTP_DIR") || { echo "::error::Connexion FTPS impossible"; exit 1; }
@@ -62,7 +70,7 @@ jobs:
           protocol: ftps
           port: 21
           local-dir: ./site/
-          server-dir: ${{ secrets.INFOMANIAK_FTP_DIR || './' }}
+          server-dir: ${{ steps.dir.outputs.dir }}
           state-name: .ftp-deploy-sync-state.json
           exclude: |
             **/.git*
