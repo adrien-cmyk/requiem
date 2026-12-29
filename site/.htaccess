@@ -16,10 +16,16 @@ RedirectMatch 404 /\.ftp-deploy-sync-state\.json
 # ============================================================
 RewriteEngine On
 
+# Garde-fou : ces regles ne s'appliquent QU'AUX domaines de ce site.
+# Si ce fichier etait depose par erreur dans un dossier parent,
+# il ne toucherait pas les autres sites de l'hebergement.
+
 # 1) Forcer le HTTPS + le bon domaine
+RewriteCond %{HTTP_HOST} ^(www\.)?(nicolasduruz|requiempourunglacier)\.ch$ [NC]
 RewriteCond %{HTTPS} !=on
 RewriteRule ^(.*)$ https://requiempourunglacier.ch/$1 [R=301,L]
 
 # 2) Deja en HTTPS mais sur une autre adresse (nicolasduruz.ch, www., ...)
+RewriteCond %{HTTP_HOST} ^(www\.)?(nicolasduruz|requiempourunglacier)\.ch$ [NC]
 RewriteCond %{HTTP_HOST} !^requiempourunglacier\.ch$ [NC]
 RewriteRule ^(.*)$ https://requiempourunglacier.ch/$1 [R=301,L]

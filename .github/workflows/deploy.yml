@@ -30,6 +30,29 @@ jobs:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
 
+      # Garde-fou : on refuse de déployer si le dossier distant n'est pas
+      # le dossier du site (il doit contenir dossier/ et index.html, et ne
+      # doit surtout pas être la racine du compte, qui contient sites/).
+      - name: Vérifier le dossier distant avant envoi
+        env:
+          FTP_HOST: ${{ secrets.INFOMANIAK_FTP_HOST }}
+          FTP_USER: ${{ secrets.INFOMANIAK_FTP_USER }}
+          FTP_PASS: ${{ secrets.INFOMANIAK_FTP_PASSWORD }}
+          FTP_DIR: ${{ secrets.INFOMANIAK_FTP_DIR || './' }}
+        run: |
+          set -u
+          LIST=$(curl -sS --ssl-reqd --user "$FTP_USER:$FTP_PASS" -l "ftp://$FTP_HOST/$FTP_DIR") || { echo "::error::Connexion FTPS impossible"; exit 1; }
+          echo "Contenu du dossier distant ($FTP_DIR) :"; echo "$LIST"
+          if echo "$LIST" | grep -qx 'sites'; then
+            echo "::error::Le dossier distant est la RACINE du compte (il contient sites/). Corriger le répertoire cible du compte FTP ou le secret INFOMANIAK_FTP_DIR."
+            exit 1
+          fi
+          if ! echo "$LIST" | grep -qx 'dossier' || ! echo "$LIST" | grep -qx 'index.html'; then
+            echo "::error::Le dossier distant ne ressemble pas au site (dossier/ et index.html attendus)."
+            exit 1
+          fi
+          echo "OK : dossier distant reconnu."
+
       - name: Envoyer site/ vers Infomaniak (FTPS)
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -50,5 +73,8 @@ jobs:
         run: |
           sleep 5
           code=$(curl -s -o /dev/null -w '%{http_code}' https://requiempourunglacier.ch/)
-          echo "HTTP $code"
-          test "$code" = "200"
+          echo "HTTP $code"; test "$code" = "200"
+          # La page servie doit être celle du dépôt (comparaison de taille)
+          remote=$(curl -sL https://requiempourunglacier.ch/ | wc -c); local_=$(wc -c < site/index.html)
+          echo "Taille servie : $remote — attendue : $local_"
+          test "$remote" -eq "$local_"

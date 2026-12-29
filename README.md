@@ -76,3 +76,10 @@ le serveur : seuls les fichiers du dépôt sont ajoutés ou remplacés. Le workf
   remplaçables depuis le mode édition (*Réglages* / *Partenaires*).
 - Si une page blanche apparaît juste après un déploiement, vider le cache du navigateur : le
   `.htaccess` active la compression, sans mise en cache longue.
+
+## Garde-fous du déploiement
+
+- L'Action **vérifie le dossier distant avant tout envoi** : il doit contenir `dossier/` et `index.html` ; s'il contient `sites/` (racine du compte d'hébergement), elle s'arrête en erreur sans rien écrire.
+- Le compte FTP utilisé doit avoir pour **répertoire cible `/sites/nicolasduruz.ch`** (Manager Infomaniak → FTP / SSH). C'est lui qui cantonne réellement le déploiement à ce seul site.
+- Le `.htaccess` du site ne réagit qu'aux domaines `nicolasduruz.ch` / `requiempourunglacier.ch`.
+- Après envoi, la taille de la page servie sur `https://requiempourunglacier.ch/` est comparée à celle du dépôt.
