@@ -21,43 +21,38 @@ site/                       ← ce qui est déployé sur le serveur (et rien d'a
 
 ## Déploiement automatique (GitHub → Infomaniak)
 
-À chaque **push sur `main`** touchant `site/`, GitHub Actions synchronise `site/` vers le répertoire
-du site sur l'hébergement, par SSH (`rsync`). Rien n'est supprimé sur le serveur : seuls les fichiers
-du dépôt sont ajoutés ou remplacés. Le workflow peut aussi être lancé à la main
-(onglet **Actions** → *Déploiement Infomaniak* → *Run workflow*).
+À chaque **push sur `main`** touchant `site/`, GitHub Actions envoie `site/` vers le répertoire du
+site sur l'hébergement, en **FTPS** (FTP chiffré) avec un compte FTP dédié. Rien n'est supprimé sur
+le serveur : seuls les fichiers du dépôt sont ajoutés ou remplacés. Le workflow peut aussi être lancé
+à la main (onglet **Actions** → *Déploiement Infomaniak* → *Run workflow*).
 
 ### Mise en place (une seule fois)
 
-1. **Créer une clé SSH dédiée** (sur ton Mac) :
-   ```bash
-   ssh-keygen -t ed25519 -C "github-deploy-requiem" -f ~/.ssh/requiem_deploy -N ""
-   ```
-   → `~/.ssh/requiem_deploy` (privée) et `~/.ssh/requiem_deploy.pub` (publique).
+1. **Un compte FTP dédié au déploiement**, créé dans le Manager Infomaniak (*Hébergement → FTP / SSH →
+   Ajouter un utilisateur*), accès **FTP** uniquement, **répertoire cible `/sites/nicolasduruz.ch`**.
+   Ainsi ce compte ne voit que le dossier du site, rien d'autre sur l'hébergement.
 
-2. **Autoriser la clé publique sur l'hébergement Infomaniak**, pour l'utilisateur SSH
-   (`ut6lz_adrien`, SSH activé) : Manager Infomaniak → Hébergement → *FTP / SSH* → menu de
-   l'utilisateur → clés SSH, et coller le contenu de `requiem_deploy.pub`.
-   À défaut, via la *Console SSH* du Manager :
-   ```bash
-   mkdir -p ~/.ssh && chmod 700 ~/.ssh
-   echo "CONTENU_DE_requiem_deploy.pub" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
-   ```
+2. **Renseigner les secrets GitHub** : dépôt → *Settings* → *Secrets and variables* → *Actions* →
+   *New repository secret* (un secret par ligne, nom exact) :
 
-3. **Renseigner les secrets GitHub** (dépôt → *Settings* → *Secrets and variables* → *Actions*) :
+   | Secret                    | Valeur                                                                                   |
+   |---------------------------|------------------------------------------------------------------------------------------|
+   | `INFOMANIAK_FTP_HOST`     | `ut6lz.ftp.infomaniak.com`                                                               |
+   | `INFOMANIAK_FTP_USER`     | l'identifiant du compte FTP (ex. `ut6lz_xxxxx`)                                          |
+   | `INFOMANIAK_FTP_PASSWORD` | le mot de passe de ce compte                                                             |
+   | `INFOMANIAK_FTP_DIR`      | *facultatif* — laisser **non défini** si le répertoire cible du compte est `/sites/nicolasduruz.ch` ; mettre `sites/nicolasduruz.ch/` si le compte voit toute l'arborescence |
 
-   | Secret               | Valeur                                                                 |
-   |----------------------|------------------------------------------------------------------------|
-   | `INFOMANIAK_SSH_KEY` | contenu complet de la clé **privée** `~/.ssh/requiem_deploy`           |
-   | `INFOMANIAK_HOST`    | `ut6lz.ftp.infomaniak.com`                                             |
-   | `INFOMANIAK_USER`    | `ut6lz_adrien`                                                         |
-   | `INFOMANIAK_PATH`    | `/home/clients/76b800d128cf85d6a5688eee5f7ec39f/sites/nicolasduruz.ch/` |
+3. Pousser sur `main` (ou lancer le workflow à la main). Le premier déploiement envoie tout
+   (≈ 4 Mo), les suivants n'envoient que ce qui a changé. Le résultat est visible dans l'onglet
+   **Actions** ; la dernière étape vérifie que `https://requiempourunglacier.ch/` répond.
 
-4. Pousser sur `main` (ou lancer le workflow à la main) : le site est en ligne en moins d'une minute.
-
-### Test local de la connexion
-```bash
-ssh -i ~/.ssh/requiem_deploy ut6lz_adrien@ut6lz.ftp.infomaniak.com "ls /home/clients/76b800d128cf85d6a5688eee5f7ec39f/sites/nicolasduruz.ch/"
-```
+### Bonnes pratiques
+- Ne jamais écrire le mot de passe ailleurs que dans le secret GitHub (ni dans le dépôt, ni dans un
+  message). S'il a circulé, le changer dans le Manager puis mettre le secret à jour.
+- Le workflow laisse sur le serveur un petit fichier `.ftp-deploy-sync-state.json` (mémoire de ce qui
+  a été envoyé) ; le `.htaccess` empêche de le consulter depuis le web.
+- Si Infomaniak refusait un jour le FTPS, remplacer `protocol: ftps` par `protocol: ftp` dans
+  `.github/workflows/deploy.yml` (moins sûr : à n'utiliser qu'en dépannage).
 
 ## Flux de travail au quotidien
 
@@ -70,8 +65,8 @@ ssh -i ~/.ssh/requiem_deploy ut6lz_adrien@ut6lz.ftp.infomaniak.com "ls /home/cli
   Alternative : envoyer le fichier à Adrien, qui commit et pousse.
 - **Nouveau dossier de sponsoring** : remplacer `site/dossier/dossier-sponsoring.pdf` (garder ce nom,
   le lien du site pointe dessus).
-- **Ne plus modifier `index.html` directement par FTP** : les comptes FTP restent utiles pour
-  déposer des fichiers annexes, mais le fichier du site vient du dépôt.
+- **Ne plus modifier `index.html` directement par FTP** : il viendrait d'être écrasé au déploiement
+  suivant. Les autres comptes FTP restent utiles pour déposer des fichiers annexes.
 
 ## Notes
 

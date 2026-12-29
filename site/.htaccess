@@ -5,6 +5,9 @@ AddOutputFilterByType DEFLATE "application/atom+xml" "application/javascript" "a
 RedirectMatch 404 /\.git
 # SECTION END GIT PROTECTION
 
+# Fichier d'etat du deploiement GitHub Actions : jamais servi
+RedirectMatch 404 /\.ftp-deploy-sync-state\.json
+
 # ============================================================
 #  Requiem pour un glacier
 #  Force l'affichage de https://requiempourunglacier.ch
